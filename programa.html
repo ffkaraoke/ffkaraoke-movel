@@ -2374,7 +2374,8 @@ var CUR=null,licT=null;
 function users(){try{return JSON.parse(localStorage.getItem('ffkP_users'))||{}}catch(e){return{}}}
 function saveUsers(u){try{localStorage.setItem('ffkP_users',JSON.stringify(u))}catch(e){}}
 function entrar(o){
-  var us=users();us[o.tel]=o;saveUsers(us);
+  var us=users();us[o.tel]=o;saveUsers(us);try{localStorage.setItem('ffkP_last',o.tel);localStorage.removeItem('ffkP_out')}catch(e){}
+  if(!$('lcSair')){var sb=document.createElement('button');sb.id='lcSair';sb.className='btn s';sb.textContent='⏏ Sair';sb.style.cssText='margin-left:8px;padding:2px 8px;font-size:12px;width:auto';sb.onclick=function(){if(confirm('Sair do aplicativo? Para voltar terá de entrar com o utilizador e a senha.')){try{localStorage.setItem('ffkP_out','1')}catch(e){}location.reload()}};var hs=$('licSt');if(hs&&hs.parentNode)hs.parentNode.appendChild(sb)}
   if(UID!==o.tel){try{localStorage.setItem('ffkP_cur',o.tel);sessionStorage.setItem('ffkP_auto',o.tel)}catch(e){}location.reload();return}
   cfg.prest=o.nome;if(!cfg.nm){cfg.nm=o.nome;$('estab').value=o.nome}saveCfg();buildOv();
   licCheck(o);clearInterval(licT);licT=setInterval(function(){licCheck(CUR)},6e4);
@@ -2450,7 +2451,9 @@ function bloqReg(m,r){
 function licInit(){
   loadLic(function(o){var u=users();if(o&&!u[o.tel]){u[o.tel]=o;saveUsers(u)}
     var au=null;try{au=sessionStorage.getItem('ffkP_auto')}catch(e){}
-    if(au&&u[au]){sessionStorage.removeItem('ffkP_auto');entrar(u[au]);return}showAsk()});
+    if(au&&u[au]){sessionStorage.removeItem('ffkP_auto');entrar(u[au]);return}
+    var lt=null,ou=null;try{lt=localStorage.getItem('ffkP_last');ou=localStorage.getItem('ffkP_out')}catch(e){}
+    if(lt&&!ou&&u[lt]){entrar(u[lt]);return}showAsk()});
 }
 
 /* ---------- Locais e flyers: cada Administrador/Prestador publica os seus; os seus clientes so veem os seus ---------- */
@@ -2557,7 +2560,7 @@ var MOVEL_URL='https://ffkaraoke.github.io/ffkaraoke-movel/';
 function tvLink(){var u=MOVEL_URL.trim();if(!u)return '';return u.replace(/[^\/]*$/,'')+(/\/$/.test(u)?'':'')+'tv.html#t='+tvTok()}
 function tvSt(t){TV.st=t;var e=$('tvSt');if(e)e.textContent=t}
 function tvSend(m){return fetch(FB_URL+'/canais/'+tvTok()+'/msgs.json',{method:'POST',body:JSON.stringify({d:JSON.stringify(m),ts:{'.sv':'timestamp'}})}).catch(function(){})}
-function tvBig(m){var s=JSON.stringify(m),id=Math.random().toString(36).slice(2,8),n=Math.ceil(s.length/3500),i;for(i=0;i<n;i++)tvSend({f:'ph',s:TV.s,t:'c',id:id,i:i,n:n,d:s.slice(i*3500,(i+1)*3500)})}
+function tvBig(m,sid){var s=JSON.stringify(m),id=Math.random().toString(36).slice(2,8),n=Math.ceil(s.length/3500),i;for(i=0;i<n;i++)tvSend({f:'ph',s:sid||TV.s,t:'c',id:id,i:i,n:n,d:s.slice(i*3500,(i+1)*3500)})}
 function tvPoll(){
   if(!TV.on)return;
   fetch(FB_URL+'/canais/'+tvTok()+'/msgs.json').then(function(r){return r.ok?r.json():null}).then(function(o){
@@ -2569,7 +2572,7 @@ function tvPoll(){
   }).catch(function(){}).then(function(){if(TV.on)TV.tm=setTimeout(tvPoll,1000)});
 }
 function tvMsg(m,s){
-  if(m.t==='hello'){if(TV.pc&&TV.s===m.s&&TV.pc.connectionState==='connected')return;if(TV.pc&&TV.s===m.s&&TV.pc.connectionState==='connecting'&&Date.now()-TV.rt<8000)return;tvOffer(m.s)}
+  if(m.t==='hello'){TV.hs=m.s;TV.ht=Date.now();if(TV.pc&&TV.s===m.s&&TV.pc.connectionState==='connected')return;if(TV.pc&&TV.s===m.s&&TV.pc.connectionState==='connecting'&&Date.now()-TV.rt<8000)return;tvOffer(m.s)}
   else if(m.s!==TV.s||!TV.pc)return;
   else if(m.t==='answer'){TV.pc.setRemoteDescription({type:'answer',sdp:m.sdp}).then(function(){TV.rd=1;TV.pend.splice(0).forEach(function(c){TV.pc.addIceCandidate(c).catch(function(){})})}).catch(function(e){tvSt('Erro na ligação à TV: '+e.message)})}
   else if(m.t==='ice'&&m.c){if(TV.rd)TV.pc.addIceCandidate(m.c).catch(function(){});else TV.pend.push(m.c)}
@@ -2595,7 +2598,8 @@ function tvOffer(s){
   var dc=pc.createDataChannel('ov');TV.dc=dc;TV.ovo={};TV.ov='';
   dc.onopen=function(){tvSt('✔ TV ligada');tvInitTv();tvOvSend(1)};
   pc.onicecandidate=function(e){if(e.candidate)tvSend({f:'ph',s:s,t:'ice',c:e.candidate.toJSON?e.candidate.toJSON():e.candidate})};
-  pc.onconnectionstatechange=function(){var c=pc.connectionState;if(TV.pc!==pc)return;if(c==='failed'||c==='disconnected'){tvSt('Ligação à TV perdida. Recarregue a página da TV.')}else if(c==='connecting')tvSt('A ligar à TV…')};
+  pc.onconnectionstatechange=function(){var c=pc.connectionState;if(TV.pc!==pc)return;if(c==='failed'||c==='disconnected'){tvSt('Imagem e som não ligaram (redes diferentes?). As letras, pedidos e QR continuam a ir para a TV. Ponha o telemóvel e a TV no mesmo Wi-Fi.')}else if(c==='connecting')tvSt('A ligar à TV…')};
+  setTimeout(function(){if(TV.pc===pc&&pc.connectionState!=='connected')tvSt('TV encontrada. Letras, pedidos e QR já vão para a TV; a imagem e o som ainda estão a ligar (funciona melhor no mesmo Wi-Fi).')},10000);
   pc.createOffer().then(function(o){return pc.setLocalDescription(o)}).then(function(){tvBig({f:'ph',s:s,t:'offer',sdp:pc.localDescription.sdp})}).catch(function(e){tvSt('Erro ao preparar a TV: '+e.message)});
   /* qualidade: até 3 Mbit/s no vídeo */
   setTimeout(function(){try{pc.getSenders().forEach(function(se){if(se.track&&se.track.kind==='video'){var p=se.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];p.encodings[0].maxBitrate=3000000;se.setParameters(p).catch(function(){})}})}catch(e){}},1500);
@@ -2606,11 +2610,12 @@ function tvInitTv(){
 function tvDc(m){var d=TV.dc;if(!d||d.readyState!=='open')return;var s=JSON.stringify(m),id=Math.random().toString(36).slice(2,7),n=Math.ceil(s.length/12000),i;
   try{if(n<=1){d.send(s);return}for(i=0;i<n;i++)d.send(JSON.stringify({t:'c',id:id,i:i,n:n,d:s.slice(i*12000,(i+1)*12000)}))}catch(e){}}
 function tvOvSend(force){
-  if(!TV.dc||TV.dc.readyState!=='open')return;
+  var fb=!(TV.dc&&TV.dc.readyState==='open');
+  if(fb){if(!TV.hs||Date.now()-TV.ht>12000)return;if(TV.fs!==TV.hs){TV.fs=TV.hs;TV.ovo={};TV.ovn=-1;TV.lg=null;TV.fl=0;tvBig({t:'init',css:css},TV.hs);force=1}else if(Date.now()-TV.fl<700)return;TV.fl=Date.now()}
   var po=$('ov'),kk=po?po.children:[],ch={},i,ch_n=0,old=TV.ovo;
   for(i=0;i<kk.length;i++){var h=kk[i].outerHTML,sg=sigOf(kk[i]);if(force||old[i]!==sg){ch[i]=h;old[i]=sg;ch_n++}}
-  var cnt=kk.length,ch2=(TV.ovn!==cnt);if(ch_n||ch2||force){TV.ovn=cnt;for(var j=cnt;j in old;j++)delete old[j];tvDc({t:'ov',n:cnt,c:ch})}
-  var lg=GRP_QR?(cfg.logo||'https://cdn.phototourl.com/anon/2026-11-17-bb01fa71-73b8-464f-b8df-5c3291c52e7b.jpg'):'';if(force||TV.lg!==lg){TV.lg=lg;tvDc({t:'bg',u:lg})}
+  var cnt=kk.length,ch2=(TV.ovn!==cnt);if(ch_n||ch2||force){TV.ovn=cnt;for(var j=cnt;j in old;j++)delete old[j];if(fb)tvBig({t:'ov',n:cnt,c:ch},TV.hs);else tvDc({t:'ov',n:cnt,c:ch})}
+  var lg=GRP_QR?(cfg.logo||'https://cdn.phototourl.com/anon/2026-11-17-bb01fa71-73b8-464f-b8df-5c3291c52e7b.jpg'):'';if(force||TV.lg!==lg){TV.lg=lg;if(fb)tvBig({t:'bg',u:lg},TV.hs);else tvDc({t:'bg',u:lg})}
 }
 function tvClose(keepOn){
   if(TV.pc){try{TV.pc.onconnectionstatechange=null;TV.pc.close()}catch(e){}}TV.pc=null;TV.dc=null;
@@ -2654,8 +2659,8 @@ showLbl();buildOv();styUI();qUI();try{licInit()}catch(e){errBar('licInit',e)}sub
 openDB(function(){loadDB(function(){render();load();list.forEach(function(x){if(x.bad)autoConv(x);if(x.midi)renderMidi(x);else lyrQ(x)});if(list.length)toast('Playlist recuperada: '+list.length+' música(s)')})});
 })();
 </script>
-<style>#ffkI{position:fixed;inset:0;z-index:99999;background:#000;color:#f4eef1;font-family:"Segoe UI",Arial,sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;overflow:auto}#ffkI .b{max-width:380px}#ffkI h1{color:#ff4f93;font-size:34px;margin:0 0 4px;letter-spacing:.04em}#ffkI h2{color:#FFD400;font-size:18px;margin:0 0 14px}#ffkI p{font-size:15px;line-height:1.5;color:#ddd}#ffkI button{display:block;width:100%;margin-top:12px;padding:15px;font-size:18px;font-weight:800;border:0;border-radius:10px;background:#ff4f93;color:#000}#ffkI button.s{background:#222;color:#fff;border:1px solid #3a2430;font-size:15px;font-weight:600}#ffkI .st{background:#14101a;border:1px solid #ff4f93;border-radius:10px;padding:10px;margin-top:12px;text-align:left;font-size:14px;display:none}</style>
-<script>/* abrir o link: oferece instalar a aplicacao antes do registo */
+<style>html,body{overscroll-behavior-y:contain}#ffkI{position:fixed;inset:0;z-index:99999;background:#000;color:#f4eef1;font-family:"Segoe UI",Arial,sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;overflow:auto}#ffkI .b{max-width:380px}#ffkI h1{color:#ff4f93;font-size:34px;margin:0 0 4px;letter-spacing:.04em}#ffkI h2{color:#FFD400;font-size:18px;margin:0 0 14px}#ffkI p{font-size:15px;line-height:1.5;color:#ddd}#ffkI button{display:block;width:100%;margin-top:12px;padding:15px;font-size:18px;font-weight:800;border:0;border-radius:10px;background:#ff4f93;color:#000}#ffkI button.s{background:#222;color:#fff;border:1px solid #3a2430;font-size:15px;font-weight:600}#ffkI .st{background:#14101a;border:1px solid #ff4f93;border-radius:10px;padding:10px;margin-top:12px;text-align:left;font-size:14px;display:none}</style>
+<script>/* abrir o link: primeiro baixar/instalar; so depois "Ir para o aplicativo" */
 (function(){
 var sa=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;if(sa)return;
 try{if(sessionStorage.getItem('ffk_semInst'))return}catch(e){}
@@ -2663,15 +2668,20 @@ var ev=null,ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platfor
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e});
 function montar(){
   var d=document.createElement('div');d.id='ffkI';
-  d.innerHTML='<div class="b"><h1>FF KARAOKE</h1><h2>📲 Instale o aplicativo no seu telemóvel</h2><p>Instale primeiro e depois abra o ícone <b>FF-KARAOKE</b> no seu ecrã para fazer o registo. O registo fica guardado.</p><button id="ffkIb">📲 Baixar / Instalar aplicativo</button><div class="st" id="ffkIs"></div><button class="s" id="ffkIc">Continuar no navegador (sem instalar)</button></div>';
+  d.innerHTML='<div class="b"><h1>FF KARAOKE</h1><h2>📲 Instale o aplicativo no seu telemóvel</h2><p id="ffkIp">Primeiro carregue em <b>Baixar</b>. Depois de instalado, escolha <b>Ir para o aplicativo</b> e faça o registo. O registo fica guardado.</p><button id="ffkIb">📲 Baixar / Instalar aplicativo</button><div class="st" id="ffkIs"></div><button id="ffkIj" class="s" style="display:none">✔ Já instalei</button><button id="ffkIg" style="display:none;background:#25D366">➡ Ir para o aplicativo</button><button class="s" id="ffkIc" style="margin-top:22px;font-size:13px;font-weight:400;color:#999;background:none;border:0;text-decoration:underline">Não consigo instalar — continuar no navegador</button></div>';
   document.body.appendChild(d);
   var st=document.getElementById('ffkIs');function msg(h){st.innerHTML=h;st.style.display='block'}
+  function vis(i,v){document.getElementById(i).style.display=v?'block':'none'}
+  function pronto(){vis('ffkIb',0);vis('ffkIj',0);vis('ffkIg',1);document.getElementById('ffkIp').innerHTML='✔ <b>Aplicativo instalado.</b>';msg('Toque em <b>Ir para o aplicativo</b>. Se não abrir sozinho, abra o ícone <b>FF-KARAOKE</b> no seu ecrã e faça o registo.')}
   document.getElementById('ffkIb').onclick=function(){
-    if(ev){ev.prompt();ev.userChoice.then(function(c){if(c&&c.outcome==='accepted')msg('✔ A instalar… Quando terminar, <b>abra o ícone FF-KARAOKE</b> no seu ecrã e faça o registo.')});ev=null;return}
-    if(ios)msg('No iPhone: carregue em <b>Partilhar ⬆</b> (em baixo no Safari) → <b>"Adicionar ao ecrã de início"</b> → Adicionar. Depois abra o ícone <b>FF-KARAOKE</b> e faça o registo.');
-    else msg('Abra o menu do Chrome <b>⋮</b> (canto superior direito) → <b>"Instalar aplicação"</b> ou <b>"Adicionar ao ecrã inicial"</b>. Depois abra o ícone <b>FF-KARAOKE</b> e faça o registo.')};
+    if(ev){var e=ev;ev=null;e.prompt();e.userChoice.then(function(c){if(c&&c.outcome==='accepted')pronto();else{ev=e;msg('A instalação foi cancelada. Carregue em Baixar para tentar de novo.')}}).catch(function(){});return}
+    vis('ffkIj',1);
+    if(ios)msg('No iPhone: carregue em <b>Partilhar ⬆</b> (em baixo no Safari) → <b>"Adicionar ao ecrã de início"</b> → Adicionar. Depois carregue em «Já instalei».');
+    else msg('Abra o menu do Chrome <b>⋮</b> (canto superior direito) → <b>"Instalar aplicação"</b> ou <b>"Adicionar ao ecrã inicial"</b>. Depois carregue em «Já instalei».')};
+  document.getElementById('ffkIj').onclick=pronto;
+  document.getElementById('ffkIg').onclick=function(){try{window.open(location.href.split('#')[0].split('?')[0]+'?app=1','_blank')}catch(e){}msg('Se o aplicativo não abriu, abra o ícone <b>FF-KARAOKE</b> no seu ecrã e faça o registo lá.')};
   document.getElementById('ffkIc').onclick=function(){try{sessionStorage.setItem('ffk_semInst','1')}catch(e){}d.remove()};
-  window.addEventListener('appinstalled',function(){msg('✔ Instalado! Feche esta página e <b>abra o ícone FF-KARAOKE</b> no seu ecrã para fazer o registo.')});
+  window.addEventListener('appinstalled',pronto);
 }
 if(document.body)montar();else document.addEventListener('DOMContentLoaded',montar);
 })();</script>

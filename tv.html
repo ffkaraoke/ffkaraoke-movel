@@ -14,7 +14,7 @@ html,body{margin:0;height:100%;background:#000;color:#f4eef1;font-family:"Segoe 
 </style><style id="cssx"></style></head><body>
 <div class="stage" id="s2"><div class="bg" id="bg2"></div><video id="v2" muted playsinline autoplay></video><div class="ov" id="ov2"></div></div>
 <div id="msg"><h1>FF KARAOKE</h1><p id="m1">A ligar…</p><small id="m2"></small></div>
-<div id="som">🔊 Carregue em OK para ligar o som</div>
+<div id="nov" style="display:none;position:fixed;right:1.5vw;top:1.5vh;z-index:6;background:rgba(0,0,0,.6);color:#FFD400;font-size:1.6vw;padding:.6vw 1.2vw;border-radius:99px">📡 A ligar imagem e som…</div><div id="som">🔊 Carregue em OK para ligar o som</div>
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)},P=new URLSearchParams(location.hash.slice(1)),T=P.get('t')||'';
@@ -43,6 +43,7 @@ function poll(){
   }).catch(function(){}).then(function(){tm=setTimeout(poll,1000)});
 }
 function on(m){
+  if(m.t==='init'||m.t==='ov'||m.t==='bg'){dmsg(JSON.stringify(m));if(!conn){$('msg').style.display='none';$('nov').style.display='block'}return}
   if(m.t==='offer'){
     if(pc){try{pc.close()}catch(e){}}
     stream=new MediaStream();rdOk=false;
@@ -51,7 +52,7 @@ function on(m){
     pc.ontrack=function(e){stream.addTrack(e.track);var v=$('v2');if(v.srcObject!==stream)v.srcObject=stream;v.muted=muted;v.play().catch(function(){});vis()};
     pc.ondatachannel=function(e){var dc=e.channel;dc.onmessage=function(x){dmsg(x.data)}};
     pc.onconnectionstatechange=function(){var c=pc.connectionState;
-      if(c==='connected'){conn=true;clearTimeout(hl);$('msg').style.display='none';if(muted)$('som').style.display='block'}
+      if(c==='connected'){conn=true;clearTimeout(hl);$('msg').style.display='none';$('nov').style.display='none';if(muted)$('som').style.display='block'}
       else if(c==='failed'||c==='disconnected'||c==='closed'){conn=false;$('msg').style.display='flex';msg('Ligação perdida… a tentar de novo','Se não voltar, carregue em "Ligar transmissão" outra vez no telemóvel.');clearTimeout(hl);hello()}};
     pc.setRemoteDescription({type:'offer',sdp:m.sdp}).then(function(){rdOk=true;pend.splice(0).forEach(function(c){pc.addIceCandidate(c).catch(function(){})});return pc.createAnswer()}).then(function(a){return pc.setLocalDescription(a)}).then(function(){big({t:'answer',sdp:pc.localDescription.sdp})}).catch(function(e){msg('Erro na ligação',e.message)});
   }else if(m.t==='ice'&&m.c){if(pc&&rdOk)pc.addIceCandidate(m.c).catch(function(){});else pend.push(m.c)}
