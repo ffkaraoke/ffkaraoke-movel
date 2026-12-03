@@ -2654,6 +2654,27 @@ showLbl();buildOv();styUI();qUI();try{licInit()}catch(e){errBar('licInit',e)}sub
 openDB(function(){loadDB(function(){render();load();list.forEach(function(x){if(x.bad)autoConv(x);if(x.midi)renderMidi(x);else lyrQ(x)});if(list.length)toast('Playlist recuperada: '+list.length+' música(s)')})});
 })();
 </script>
+<style>#ffkI{position:fixed;inset:0;z-index:99999;background:#000;color:#f4eef1;font-family:"Segoe UI",Arial,sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;overflow:auto}#ffkI .b{max-width:380px}#ffkI h1{color:#ff4f93;font-size:34px;margin:0 0 4px;letter-spacing:.04em}#ffkI h2{color:#FFD400;font-size:18px;margin:0 0 14px}#ffkI p{font-size:15px;line-height:1.5;color:#ddd}#ffkI button{display:block;width:100%;margin-top:12px;padding:15px;font-size:18px;font-weight:800;border:0;border-radius:10px;background:#ff4f93;color:#000}#ffkI button.s{background:#222;color:#fff;border:1px solid #3a2430;font-size:15px;font-weight:600}#ffkI .st{background:#14101a;border:1px solid #ff4f93;border-radius:10px;padding:10px;margin-top:12px;text-align:left;font-size:14px;display:none}</style>
+<script>/* abrir o link: oferece instalar a aplicacao antes do registo */
+(function(){
+var sa=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;if(sa)return;
+try{if(sessionStorage.getItem('ffk_semInst'))return}catch(e){}
+var ev=null,ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e});
+function montar(){
+  var d=document.createElement('div');d.id='ffkI';
+  d.innerHTML='<div class="b"><h1>FF KARAOKE</h1><h2>📲 Instale o aplicativo no seu telemóvel</h2><p>Instale primeiro e depois abra o ícone <b>FF-KARAOKE</b> no seu ecrã para fazer o registo. O registo fica guardado.</p><button id="ffkIb">📲 Baixar / Instalar aplicativo</button><div class="st" id="ffkIs"></div><button class="s" id="ffkIc">Continuar no navegador (sem instalar)</button></div>';
+  document.body.appendChild(d);
+  var st=document.getElementById('ffkIs');function msg(h){st.innerHTML=h;st.style.display='block'}
+  document.getElementById('ffkIb').onclick=function(){
+    if(ev){ev.prompt();ev.userChoice.then(function(c){if(c&&c.outcome==='accepted')msg('✔ A instalar… Quando terminar, <b>abra o ícone FF-KARAOKE</b> no seu ecrã e faça o registo.')});ev=null;return}
+    if(ios)msg('No iPhone: carregue em <b>Partilhar ⬆</b> (em baixo no Safari) → <b>"Adicionar ao ecrã de início"</b> → Adicionar. Depois abra o ícone <b>FF-KARAOKE</b> e faça o registo.');
+    else msg('Abra o menu do Chrome <b>⋮</b> (canto superior direito) → <b>"Instalar aplicação"</b> ou <b>"Adicionar ao ecrã inicial"</b>. Depois abra o ícone <b>FF-KARAOKE</b> e faça o registo.')};
+  document.getElementById('ffkIc').onclick=function(){try{sessionStorage.setItem('ffk_semInst','1')}catch(e){}d.remove()};
+  window.addEventListener('appinstalled',function(){msg('✔ Instalado! Feche esta página e <b>abra o ícone FF-KARAOKE</b> no seu ecrã para fazer o registo.')});
+}
+if(document.body)montar();else document.addEventListener('DOMContentLoaded',montar);
+})();</script>
 <script>/* versao telemovel: tira 'Pedidos' e 'Locais e flyers' da lista da direita */
 (function(){var H={p0:1,pF:1},busy=0;function fix(){var s=document.getElementById('selT2');if(!s||busy)return;busy=1;try{var rm=0;Array.prototype.slice.call(s.options).forEach(function(o){if(H[o.value]){o.parentNode.removeChild(o);rm=1}});
  if(s.selectedIndex<0&&s.options.length||(H[s.value]&&s.options.length)){s.selectedIndex=0;if(s.onchange)s.onchange()}}catch(e){}busy=0}
