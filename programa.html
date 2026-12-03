@@ -360,8 +360,26 @@ document.addEventListener('dragover',function(e){e.preventDefault();try{e.dataTr
 document.addEventListener('drop',function(e){e.preventDefault();var dt=e.dataTransfer;if(!dt||!dt.files||!dt.files.length)return;
   var fs=Array.prototype.slice.call(dt.files);/* copia já, enquanto o Explorer ainda entrega os ficheiros */
   setTimeout(function(){ask(fs)},0)});
-$('pickM').onclick=function(){$('pickIn').click()};
-$('pickIn').onchange=function(){var fs=Array.prototype.slice.call(this.files||[]);this.value='';if(fs.length)ask(fs)};
+/* telemovel: ecra sempre ligado enquanto toca, controlos no ecra de bloqueio e retoma ao voltar */
+var wl2=null,bgWas=false;
+function wlOn(){try{if(navigator.wakeLock&&!wl2)navigator.wakeLock.request('screen').then(function(l){wl2=l;l.addEventListener('release',function(){wl2=null})}).catch(function(){})}catch(e){}}
+function msOn(){try{if(!('mediaSession' in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:(typeof cfg!=='undefined'&&cfg.nm)||'FF-KARAOKE',artist:'FF-KARAOKE'});
+  navigator.mediaSession.setActionHandler('play',function(){v.play()});navigator.mediaSession.setActionHandler('pause',function(){v.pause()});
+  navigator.mediaSession.setActionHandler('nexttrack',function(){var b=$('bNext');if(b)b.click()})}catch(e){}}
+v.addEventListener('play',function(){wlOn();msOn()});
+v.addEventListener('pause',function(){if(document.hidden&&!v.ended)bgWas=true});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){if(!v.paused)wlOn();if(bgWas){bgWas=false;if(v.paused&&v.src){var p=v.play();if(p&&p.catch)p.catch(function(){})}if(ctx&&ctx.state==='suspended')ctx.resume()}}});
+var pkWas=false,pkT=0;
+function pkRetoma(){if(!pkWas)return;if(v.paused&&v.src){var p=v.play();if(p&&p.catch)p.catch(function(){})}if(ctx&&ctx.state==='suspended')ctx.resume()}
+function pkFim(){try{if(document.pictureInPictureElement)document.exitPictureInPicture().catch(function(){})}catch(e){}setTimeout(pkRetoma,150);setTimeout(pkRetoma,900);clearTimeout(pkT);pkT=setTimeout(function(){pkWas=false},6000)}
+$('pickM').onclick=function(){pkWas=!v.paused;clearTimeout(pkT);
+  /* enquanto escolhe os ficheiros, o video continua numa janela flutuante (nao para) */
+  try{if(pkWas&&v.videoWidth&&document.pictureInPictureEnabled&&!document.pictureInPictureElement){v.requestPictureInPicture().catch(function(){})}}catch(e){}
+  $('pickIn').click()};
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&pkWas)pkFim()});
+window.addEventListener('focus',function(){if(pkWas)pkFim()});
+$('pickIn').addEventListener('cancel',pkFim);
+$('pickIn').onchange=function(){var fs=Array.prototype.slice.call(this.files||[]);this.value='';pkFim();if(fs.length)ask(fs)};
 
 /* ---------- Abas ---------- */
 Array.prototype.forEach.call(document.querySelectorAll('.tabs'),function(c){c.onclick=function(e){
