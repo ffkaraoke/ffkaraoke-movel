@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FF-KARAOKE · TV</title>
+<style id="base">
+html,body{margin:0;height:100%;background:#000;color:#f4eef1;font-family:"Segoe UI",Arial,sans-serif;overflow:hidden}
+#s2{position:fixed;inset:0;background:#000;overflow:hidden}
+#bg2{position:absolute;inset:0}
+#v2{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:transparent}
+#ov2{position:absolute;inset:0}
+#msg{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#000;padding:4vw}
+#msg h1{color:#ff4f93;font-size:6vw;margin:0 0 2vw;letter-spacing:.05em}
+#msg p{color:#FFD400;font-size:2.6vw;margin:.6vw 0;max-width:80vw}
+#msg small{color:#999;font-size:1.8vw}
+#som{position:fixed;left:50%;transform:translateX(-50%);bottom:3vh;z-index:6;background:#ff4f93;color:#000;font-weight:800;font-size:2.4vw;padding:1vw 2.4vw;border-radius:99px;display:none;box-shadow:0 0 20px #ff4f93}
+</style><style id="cssx"></style></head><body>
+<div class="stage" id="s2"><div class="bg" id="bg2"></div><video id="v2" muted playsinline autoplay></video><div class="ov" id="ov2"></div></div>
+<div id="msg"><h1>FF KARAOKE</h1><p id="m1">A ligar…</p><small id="m2"></small></div>
+<div id="som">🔊 Carregue em OK para ligar o som</div>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)},P=new URLSearchParams(location.hash.slice(1)),T=P.get('t')||'';
+var FB='https://pedidosdemusicas-5bbe6-default-rtdb.europe-west1.firebasedatabase.app';
+var S=Math.random().toString(36).slice(2,10),pc=null,seen={},ch={},got=0,tm=0,hl=0,ovc=[],muted=true,conn=false;
+var stream=new MediaStream(),pend=[],rdOk=false;
+function msg(a,b){$('m1').textContent=a;$('m2').textContent=b||''}
+if(!T||T.length<16||FB.indexOf('__')>=0){msg('Link da TV inválido','Gere de novo o link no programa (separador "Smart TV").')}
+else start();
+function send(m){m.f='tv';m.s=S;return fetch(FB+'/canais/'+T+'/msgs.json',{method:'POST',body:JSON.stringify({d:JSON.stringify(m),ts:{'.sv':'timestamp'}})}).catch(function(){})}
+function big(m){var s=JSON.stringify(m),id=Math.random().toString(36).slice(2,7),n=Math.ceil(s.length/3500),i;for(i=0;i<n;i++)send({t:'c',id:id,i:i,n:n,d:s.slice(i*3500,(i+1)*3500)})}
+function start(){
+  msg('A aguardar o telemóvel…','Abra o programa no telemóvel, vá a "Smart TV" e carregue em "Ligar transmissão para a TV".');
+  hello();poll();
+  document.addEventListener('click',unmute);document.addEventListener('keydown',unmute);document.addEventListener('touchstart',unmute);
+}
+function hello(){if(conn)return;send({t:'hello'});hl=setTimeout(hello,3000)}
+function poll(){
+  fetch(FB+'/canais/'+T+'/msgs.json').then(function(r){return r.ok?r.json():null}).then(function(o){
+    if(!o||typeof o!=='object')return;
+    Object.keys(o).sort().forEach(function(k){var v=o[k];if(!v||typeof v.d!=='string'||seen[k])return;var m;try{m=JSON.parse(v.d)}catch(e){return}
+      if(m.f!=='ph')return;seen[k]=1;fetch(FB+'/canais/'+T+'/msgs/'+k+'.json',{method:'DELETE'}).catch(function(){});
+      if(m.s!==S)return;
+      if(m.t==='c'){var c=ch[m.id]=ch[m.id]||{n:m.n,p:{}};c.p[m.i]=m.d;if(Object.keys(c.p).length===c.n){var s='',i;for(i=0;i<c.n;i++)s+=c.p[i];delete ch[m.id];try{on(JSON.parse(s))}catch(e){}}}
+      else on(m)})
+  }).catch(function(){}).then(function(){tm=setTimeout(poll,1000)});
+}
+function on(m){
+  if(m.t==='offer'){
+    if(pc){try{pc.close()}catch(e){}}
+    stream=new MediaStream();rdOk=false;
+    pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]});window._pc=pc;
+    pc.onicecandidate=function(e){if(e.candidate)send({t:'ice',c:e.candidate.toJSON?e.candidate.toJSON():e.candidate})};
+    pc.ontrack=function(e){stream.addTrack(e.track);var v=$('v2');if(v.srcObject!==stream)v.srcObject=stream;v.muted=muted;v.play().catch(function(){});vis()};
+    pc.ondatachannel=function(e){var dc=e.channel;dc.onmessage=function(x){dmsg(x.data)}};
+    pc.onconnectionstatechange=function(){var c=pc.connectionState;
+      if(c==='connected'){conn=true;clearTimeout(hl);$('msg').style.display='none';if(muted)$('som').style.display='block'}
+      else if(c==='failed'||c==='disconnected'||c==='closed'){conn=false;$('msg').style.display='flex';msg('Ligação perdida… a tentar de novo','Se não voltar, carregue em "Ligar transmissão" outra vez no telemóvel.');clearTimeout(hl);hello()}};
+    pc.setRemoteDescription({type:'offer',sdp:m.sdp}).then(function(){rdOk=true;pend.splice(0).forEach(function(c){pc.addIceCandidate(c).catch(function(){})});return pc.createAnswer()}).then(function(a){return pc.setLocalDescription(a)}).then(function(){big({t:'answer',sdp:pc.localDescription.sdp})}).catch(function(e){msg('Erro na ligação',e.message)});
+  }else if(m.t==='ice'&&m.c){if(pc&&rdOk)pc.addIceCandidate(m.c).catch(function(){});else pend.push(m.c)}
+}
+function vis(){}
+function unmute(){if(!muted)return;muted=false;var v=$('v2');v.muted=false;v.play().catch(function(){});$('som').style.display='none';
+  try{if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(function(){})}catch(e){}}
+var dch={};
+function dmsg(t){
+  var m;try{m=JSON.parse(t)}catch(e){return}
+  if(m.t==='c'){var c=dch[m.id]=dch[m.id]||{n:m.n,p:{}};c.p[m.i]=m.d;if(Object.keys(c.p).length===c.n){var s='',i;for(i=0;i<c.n;i++)s+=c.p[i];delete dch[m.id];try{dmsg(s)}catch(e){}}return}
+  if(m.t==='init'){$('cssx').textContent=m.css+'\nbody{display:block;background:#000}.stage{position:fixed;inset:0;width:100vw;height:100vh;aspect-ratio:auto;border:0}#v2{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}'}
+  else if(m.t==='bg'){var b=$('bg2');b.style.backgroundImage=m.u?'url('+m.u+')':'none';b.style.backgroundSize='contain';b.style.backgroundRepeat='no-repeat';b.style.backgroundPosition='center';b.style.opacity='.22'}
+  else if(m.t==='ov'){var o=$('ov2');
+    while(o.children.length>m.n)o.removeChild(o.lastChild);
+    while(o.children.length<m.n)o.appendChild(document.createElement('div'));
+    Object.keys(m.c).forEach(function(k){var i=+k,tmp=document.createElement('div');tmp.innerHTML=m.c[k];var n=tmp.firstElementChild;if(!n)return;
+      if(i<o.children.length)o.replaceChild(n,o.children[i]);else o.appendChild(n)})}
+}
+})();
+</script></body></html>
